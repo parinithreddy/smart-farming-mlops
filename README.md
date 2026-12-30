@@ -128,6 +128,22 @@ backend\.venv\Scripts\mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 To retrain on data stored by the real ESP32: `backend\.venv\Scripts\python ml\make_dataset.py --from-db`, then `ml\train.py`.
 
+## Run with Docker (one command)
+
+```powershell
+docker compose up --build
+```
+
+Open http://localhost:8000. The build trains the models and runs all tests, so an image with a broken model or API
+is never produced. To add simulated sensor readings, use `docker compose --profile demo up --build`
+(do not use it together with a real ESP32, or the two streams mix).
+
+## Logs and monitoring
+
+Every request and prediction is one JSON line in `backend/data/api.log` and on the console.
+`GET /api/monitoring` shows whether the device is online, response times, server errors, the model version,
+and whether recent readings fall outside the range of the training data (drift).
+
 ## Tests and CI
 
 ```powershell
