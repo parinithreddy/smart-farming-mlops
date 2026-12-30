@@ -1,0 +1,10 @@
+{
+  // GitHub Codespaces: opens the repo on a cloud computer and starts the app with simulated sensor readings.
+  "name": "Smart Farming MLOps",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Dashboard", "onAutoForward": "openBrowser" } },
+  // Start from an empty demo database each time, so old and new simulated readings do not mix.
+  "postStartCommand": "docker compose --profile demo down -v && GIT_COMMIT=$(git rev-parse --short=12 HEAD) docker compose --profile demo up -d --build"
+}

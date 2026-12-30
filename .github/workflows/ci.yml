@@ -44,3 +44,36 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+
+  docker:
+    needs: [train-and-test, website]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker compose build --build-arg GIT_COMMIT=${GITHUB_SHA::12} app
+      - name: Start it and wait until it is healthy
+        run: docker compose up -d --no-build --wait --wait-timeout 90 app
+      - name: Check the running container
+        run: |
+          curl -fsS localhost:8000/ | grep -q '<div id="root">'
+          curl -fsS -H 'Content-Type: application/json' -d '{"soil_moisture":25,"temperature":32,"humidity":45}' localhost:8000/api/readings | tee /dev/stderr | grep -q '"pump":"on"'
+          curl -fsS localhost:8000/api/monitoring | tee /dev/stderr | grep -q "${GITHUB_SHA::12}"
+      - name: Publish the tested image (main branch only)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for TAG in latest "${GITHUB_SHA::12}"; do
+            docker tag smart-farming-mlops "$IMAGE:$TAG"
+            docker push "$IMAGE:$TAG"
+          done
+      - name: Show the logs
+        if: always()
+        run: docker compose logs app
