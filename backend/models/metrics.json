@@ -1,10 +1,28 @@
 {
-  "trained_at": "2026-12-30T10:42:04",
+  "trained_at": "2026-12-30T10:54:23",
   "dataset": {
     "readings": 12960,
     "days": 45.0,
     "interval_minutes": 5,
     "split": "Time-based: first 80% of days for training, last 20% for testing"
+  },
+  "version": {
+    "registry_version": 2,
+    "git_commit": "3d9b5e809818-dirty"
+  },
+  "training_range": {
+    "soil_moisture": [
+      35.3,
+      75.3
+    ],
+    "temperature": [
+      15.8,
+      37.4
+    ],
+    "humidity": [
+      44.0,
+      86.8
+    ]
   },
   "classifier": {
     "target": "Soil moisture falls below the crop's dry threshold within 3 hours",
@@ -21,7 +39,7 @@
         "recall": 0.9037,
         "f1": 0.9278,
         "roc_auc": 0.9978,
-        "train_seconds": 0.09
+        "train_seconds": 0.25
       },
       {
         "name": "Decision Tree",
@@ -30,7 +48,7 @@
         "recall": 0.9163,
         "f1": 0.9152,
         "roc_auc": 0.9728,
-        "train_seconds": 0.06
+        "train_seconds": 0.14
       },
       {
         "name": "Random Forest",
@@ -39,7 +57,7 @@
         "recall": 0.8948,
         "f1": 0.8994,
         "roc_auc": 0.9968,
-        "train_seconds": 0.61
+        "train_seconds": 1.08
       },
       {
         "name": "SVM (RBF)",
@@ -48,7 +66,7 @@
         "recall": 0.9316,
         "f1": 0.9251,
         "roc_auc": 0.998,
-        "train_seconds": 0.56
+        "train_seconds": 1.43
       },
       {
         "name": "Neural Network (MLP)",
@@ -57,7 +75,7 @@
         "recall": 0.8948,
         "f1": 0.9199,
         "roc_auc": 0.9977,
-        "train_seconds": 3.26
+        "train_seconds": 9.01
       }
     ],
     "confusion_matrix": {

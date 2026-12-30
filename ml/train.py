@@ -14,6 +14,7 @@ Every run is also recorded in MLflow (mlflow.db + mlruns/). To see the runs:
 """
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -53,6 +54,8 @@ REGISTERED_MODEL = "irrigation-classifier"
 
 def git_commit() -> str:
     """Current commit, marked -dirty when there are uncommitted code changes."""
+    if os.getenv("GIT_COMMIT"):  # set by the Docker build, where there is no .git folder
+        return os.environ["GIT_COMMIT"]
     try:
         return subprocess.check_output(["git", "describe", "--always", "--dirty", "--abbrev=12"],
                                        cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
@@ -171,9 +174,9 @@ def train_classifiers(df: pd.DataFrame, split_ts: float) -> dict:
 
     joblib.dump({"model": model, "name": best, "features": CLASSIFIER_FEATURES}, MODELS / "irrigation_classifier.joblib")
     print(f"Best classifier: {best}")
-    mlflow.sklearn.log_model(model, name="irrigation_classifier", input_example=Xte.head(3).astype(float),
-                             pip_requirements=str(ROOT / "backend" / "requirements.txt"),
-                             registered_model_name=REGISTERED_MODEL)
+    info = mlflow.sklearn.log_model(model, name="irrigation_classifier", input_example=Xte.head(3).astype(float),
+                                    pip_requirements=str(ROOT / "backend" / "requirements.txt"),
+                                    registered_model_name=REGISTERED_MODEL)
     return {
         "target": f"Soil moisture falls below the crop's dry threshold within {PREDICTION_HORIZON_HOURS} hours",
         "horizon_hours": PREDICTION_HORIZON_HOURS,
@@ -181,6 +184,7 @@ def train_classifiers(df: pd.DataFrame, split_ts: float) -> dict:
         "best": best, "models": results,
         "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
         "feature_importance": importance,
+        "registry_version": info.registered_model_version,
     }
 
 
@@ -274,6 +278,10 @@ def train_all():
         "trained_at": datetime.now().isoformat(timespec="seconds"),
         "dataset": {"readings": len(df), "days": round(days, 1), "interval_minutes": STEP // 60,
                     "split": "Time-based: first 80% of days for training, last 20% for testing"},
+        "version": {"registry_version": clf.pop("registry_version"), "git_commit": git_commit()},
+        # Range holding 98% of the training readings; the backend uses it to spot data drift.
+        "training_range": {c: [float(round(q, 2)) for q in df.loc[(df.ts < split_ts) & (df.is_anomaly == 0), c]
+                               .quantile([0.01, 0.99])] for c in ("soil_moisture", "temperature", "humidity")},
         "classifier": clf, "forecast": fc, "anomaly": an,
     }
     (MODELS / "metrics.json").write_text(json.dumps(metrics, indent=2))

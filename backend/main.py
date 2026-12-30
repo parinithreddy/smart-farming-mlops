@@ -10,20 +10,25 @@ import csv
 import io
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import ml_runtime
+import monitoring
 from database import db, get_settings, init_db, now, set_setting
 from recommender import recommend
 
 @asynccontextmanager
 async def lifespan(_app):
+    monitoring.setup_logging()
     init_db()
+    monitoring.log_event("startup", model=monitoring.model_info())
     yield
 
 
@@ -35,6 +40,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.middleware("http")(monitoring.log_requests)
 
 DEVICE_OFFLINE_AFTER_S = 30
 RANGES = {"1h": 3600, "6h": 6 * 3600, "24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
@@ -155,7 +162,12 @@ def add_reading(r: ReadingIn):
                   and r.soil_moisture >= float(settings["moisture_target"])):
                 _stop_pump(conn)  # target reached early
 
-        return {"stored": True, **_pump_status(conn), "recommendation": rec}
+        status = _pump_status(conn)
+        monitoring.log_event("prediction", device=r.device_id, soil_moisture=r.soil_moisture,
+                             temperature=r.temperature, humidity=r.humidity, model=rec["source"],
+                             dry_probability=rec.get("dry_probability"), irrigate=rec["irrigate"],
+                             suspect=suspect, pump=status["pump"])
+        return {"stored": True, **status, "recommendation": rec}
 
 
 @app.get("/api/readings/latest")
@@ -256,6 +268,17 @@ def anomalies(limit: int = Query(500, ge=10, le=5000)):
     return {"checked": len(rows), "anomalies": found[::-1]}
 
 
+@app.get("/api/monitoring")
+def get_monitoring():
+    """Is the system healthy? Device, API speed and errors, model version and data drift (last 24 h)."""
+    with db() as conn:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT soil_moisture, temperature, humidity FROM readings WHERE ts >= ?", (now() - 86400,))]
+    seen = latest()
+    return {"device": {"online": seen["online"], "last_seen_seconds": seen["last_seen_seconds"]},
+            "api": monitoring.request_stats(), "model": monitoring.model_info(), "drift": monitoring.drift(rows)}
+
+
 @app.get("/api/pump")
 def pump_status():
     with db() as conn:
@@ -309,3 +332,17 @@ def update_settings(body: SettingsIn):
         for k, v in body.model_dump(exclude_none=True).items():
             set_setting(conn, k, v)
     return read_settings()
+
+
+# ---------- website ----------
+# In Docker the built dashboard is served from here. In development Vite serves it on port 5173.
+
+DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{page:path}", include_in_schema=False)
+    def website(page: str):
+        if page.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        return FileResponse(DIST / "index.html")
