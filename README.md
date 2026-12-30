@@ -138,6 +138,16 @@ Open http://localhost:8000. The build trains the models and runs all tests, so a
 is never produced. To add simulated sensor readings, use `docker compose --profile demo up --build`
 (do not use it together with a real ESP32, or the two streams mix).
 
+## Open it online with GitHub Codespaces
+
+1. On the repo page choose **Code → Codespaces → Create codespace on main**. The app builds and starts by itself.
+2. In the **Ports** tab open port 8000 to see the dashboard. The readings there come from the simulator.
+3. To share the link, right-click port 8000 → **Port Visibility → Public**.
+4. Stop the codespace afterwards; the link works only while it is running.
+
+Each time the tests pass on `main`, GitHub Actions also publishes the image as
+`ghcr.io/parinithreddy/smart-farming-mlops`, tagged `latest` and with the commit.
+
 ## Logs and monitoring
 
 Every request and prediction is one JSON line in `backend/data/api.log` and on the console.
