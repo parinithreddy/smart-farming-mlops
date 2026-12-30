@@ -1,6 +1,6 @@
-# Smart Farming IoT Kit — AI-Based Irrigation Recommendation
+# MLOps Pipeline for an AI-Based Irrigation Recommender on Low-Cost IoT Hardware
 
-Mini Project-I (24AIM57), Department of AI & ML, New Horizon College of Engineering.
+Project on Machine Learning Operations (24AIM54), Department of AI & ML, New Horizon College of Engineering.
 **Team:** Parinith N Reddy (1NH24AI102), Premchand (1NH24AI108)
 
 Sensors → ESP32 → FastAPI backend → ML recommendation → web dashboard → pump.
@@ -8,7 +8,11 @@ Instead of watering at a fixed moisture threshold, the system predicts whether t
 within the next 3 hours (Logistic Regression, 92.8% F1, chosen from 5 benchmarked models), forecasts soil
 moisture 1–6 hours ahead, explains each decision, and blocks faulty sensor readings from switching the pump.
 
-## Documents
+This project adds an MLOps pipeline to our mini project,
+[Smart Farming IoT Kit](https://github.com/parinithreddy/smart-farming-iot) (24AIM57).
+The models are trained on a generated dataset, not on field data.
+
+## Mini project documents
 
 | Document | |
 |---|---|
