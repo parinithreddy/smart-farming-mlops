@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-12-30T10:54:23",
+  "trained_at": "2026-12-30T11:11:53",
   "dataset": {
     "readings": 12960,
     "days": 45.0,
@@ -7,8 +7,8 @@
     "split": "Time-based: first 80% of days for training, last 20% for testing"
   },
   "version": {
-    "registry_version": 2,
-    "git_commit": "3d9b5e809818-dirty"
+    "registry_version": 4,
+    "git_commit": "3c938389ae51"
   },
   "training_range": {
     "soil_moisture": [
@@ -39,7 +39,7 @@
         "recall": 0.9037,
         "f1": 0.9278,
         "roc_auc": 0.9978,
-        "train_seconds": 0.25
+        "train_seconds": 0.07
       },
       {
         "name": "Decision Tree",
@@ -48,7 +48,7 @@
         "recall": 0.9163,
         "f1": 0.9152,
         "roc_auc": 0.9728,
-        "train_seconds": 0.14
+        "train_seconds": 0.06
       },
       {
         "name": "Random Forest",
@@ -57,7 +57,7 @@
         "recall": 0.8948,
         "f1": 0.8994,
         "roc_auc": 0.9968,
-        "train_seconds": 1.08
+        "train_seconds": 0.51
       },
       {
         "name": "SVM (RBF)",
@@ -66,7 +66,7 @@
         "recall": 0.9316,
         "f1": 0.9251,
         "roc_auc": 0.998,
-        "train_seconds": 1.43
+        "train_seconds": 0.46
       },
       {
         "name": "Neural Network (MLP)",
@@ -75,7 +75,7 @@
         "recall": 0.8948,
         "f1": 0.9199,
         "roc_auc": 0.9977,
-        "train_seconds": 9.01
+        "train_seconds": 2.91
       }
     ],
     "confusion_matrix": {
