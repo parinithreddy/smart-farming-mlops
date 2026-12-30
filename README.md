@@ -124,6 +124,17 @@ backend\.venv\Scripts\mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 To retrain on data stored by the real ESP32: `backend\.venv\Scripts\python ml\make_dataset.py --from-db`, then `ml\train.py`.
 
+## Tests and CI
+
+```powershell
+backend\.venv\Scripts\python -m pip install -r requirements-dev.txt
+backend\.venv\Scripts\python -m pytest
+```
+
+Train the models first. The tests cover the features, the API, the pump safety rules and a model quality gate.
+On every push, GitHub Actions (`.github/workflows/ci.yml`) installs the pinned libraries, trains, runs all tests
+and builds the website.
+
 ## How the pump decision works
 
 - **Auto mode:** on every reading the recommender decides. If it says *irrigate*, the pump runs for the
