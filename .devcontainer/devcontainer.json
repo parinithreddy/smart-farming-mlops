@@ -1,7 +1,7 @@
 {
   // GitHub Codespaces: opens the repo on a cloud computer and starts the app with simulated sensor readings.
   "name": "Smart Farming MLOps",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
   "forwardPorts": [8000],
   "portsAttributes": { "8000": { "label": "Dashboard", "onAutoForward": "openBrowser" } },
