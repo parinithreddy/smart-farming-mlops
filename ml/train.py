@@ -8,14 +8,20 @@ Produces (in backend/models/):
   forecast_models.joblib        Random Forest regressors: soil moisture 1-6 hours ahead
   anomaly_model.joblib          Isolation Forest for faulty sensor readings
   metrics.json                  everything the AI Insights page shows
+
+Every run is also recorded in MLflow (mlflow.db + mlruns/). To see the runs:
+    backend\\.venv\\Scripts\\mlflow ui --backend-store-uri sqlite:///mlflow.db
 """
+import hashlib
 import json
+import subprocess
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
 import joblib
+import mlflow
 import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
@@ -41,6 +47,22 @@ STEP = 300
 STEPS_PER_HOUR = 3600 // STEP
 THRESHOLDS = [30, 35, 40]  # dry thresholds of the supported crops (makes the model crop-aware)
 SEED = 42
+EXPERIMENT = "smart-farming-irrigation"
+REGISTERED_MODEL = "irrigation-classifier"
+
+
+def git_commit() -> str:
+    """Current commit, marked -dirty when there are uncommitted code changes."""
+    try:
+        return subprocess.check_output(["git", "describe", "--always", "--dirty", "--abbrev=12"],
+                                       cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"  # e.g. inside a container without git
+
+
+def dataset_sha256() -> str:
+    """Fingerprint of the training data; line endings are normalised so Windows and Linux agree."""
+    return hashlib.sha256(DATA.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def add_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -126,7 +148,11 @@ def train_classifiers(df: pd.DataFrame, split_ts: float) -> dict:
         if name.startswith("SVM") and len(Xtr) > 8000:  # SVM training time grows ~n²
             idx = Xtr.sample(8000, random_state=SEED).index
             Xfit, yfit = Xtr.loc[idx], ytr.loc[idx]
-        r = evaluate(name, model, Xfit, yfit, Xte, yte)
+        with mlflow.start_run(run_name=name, nested=True):
+            r = evaluate(name, model, Xfit, yfit, Xte, yte)
+            estimator = model[-1] if hasattr(model, "steps") else model
+            mlflow.log_params({"model": name, "train_rows": len(Xfit), **estimator.get_params()})
+            mlflow.log_metrics({k: v for k, v in r.items() if k != "name"})
         results.append(r)
         fitted[name] = model
         print(f"  {name:22s} acc {r['accuracy']:.3f}  prec {r['precision']:.3f}  rec {r['recall']:.3f}  "
@@ -145,6 +171,9 @@ def train_classifiers(df: pd.DataFrame, split_ts: float) -> dict:
 
     joblib.dump({"model": model, "name": best, "features": CLASSIFIER_FEATURES}, MODELS / "irrigation_classifier.joblib")
     print(f"Best classifier: {best}")
+    mlflow.sklearn.log_model(model, name="irrigation_classifier", input_example=Xte.head(3).astype(float),
+                             pip_requirements=str(ROOT / "backend" / "requirements.txt"),
+                             registered_model_name=REGISTERED_MODEL)
     return {
         "target": f"Soil moisture falls below the crop's dry threshold within {PREDICTION_HORIZON_HOURS} hours",
         "horizon_hours": PREDICTION_HORIZON_HOURS,
@@ -215,10 +244,24 @@ def train_anomaly(df: pd.DataFrame, split_ts: float) -> dict:
 
 def main():
     MODELS.mkdir(parents=True, exist_ok=True)
+    mlflow.set_tracking_uri(f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
+    if mlflow.get_experiment_by_name(EXPERIMENT) is None:
+        mlflow.create_experiment(EXPERIMENT, artifact_location=(ROOT / "mlruns").as_uri())
+    mlflow.set_experiment(EXPERIMENT)
+    with mlflow.start_run(run_name="training-pipeline"):
+        train_all()
+
+
+def train_all():
     df = add_features(pd.read_csv(DATA)).sort_values("ts").reset_index(drop=True)
     split_ts = df.ts.quantile(0.8)  # time-based split: train on the first 80% of days, test on the rest
     days = (df.ts.max() - df.ts.min()) / 86400
     print(f"Dataset: {len(df)} readings over {days:.1f} days\n")
+
+    mlflow.set_tag("git_commit", git_commit())
+    mlflow.log_params({"seed": SEED, "dry_thresholds": THRESHOLDS, "horizon_hours": PREDICTION_HORIZON_HOURS,
+                       "split_ts": split_ts, "readings": len(df),
+                       "dataset_sha256": dataset_sha256()})
 
     print("1) Irrigation classifier")
     clf = train_classifiers(df, split_ts)
@@ -234,6 +277,12 @@ def main():
         "classifier": clf, "forecast": fc, "anomaly": an,
     }
     (MODELS / "metrics.json").write_text(json.dumps(metrics, indent=2))
+    mlflow.log_param("best_model", clf["best"])
+    best = next(r for r in clf["models"] if r["name"] == clf["best"])
+    mlflow.log_metrics({f"best_{k}": v for k, v in best.items() if k != "name"})
+    mlflow.log_metrics({f"forecast_mae_{h['hours']}h": h["mae"] for h in fc["horizons"]})
+    mlflow.log_metrics({f"anomaly_{k}": an[k] for k in ("precision", "recall", "f1")})
+    mlflow.log_artifacts(str(MODELS), artifact_path="serving_bundle")
     print(f"\nSaved models and metrics to {MODELS.relative_to(ROOT)}")
 
 

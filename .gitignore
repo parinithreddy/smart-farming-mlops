@@ -8,3 +8,5 @@ presentation/
 .claude/
 dist/
 .env
+mlflow.db*
+mlruns/
