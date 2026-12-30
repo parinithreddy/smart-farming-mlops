@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-11-17T21:28:28",
+  "trained_at": "2026-12-30T10:42:04",
   "dataset": {
     "readings": 12960,
     "days": 45.0,
@@ -21,7 +21,7 @@
         "recall": 0.9037,
         "f1": 0.9278,
         "roc_auc": 0.9978,
-        "train_seconds": 0.05
+        "train_seconds": 0.09
       },
       {
         "name": "Decision Tree",
@@ -39,7 +39,7 @@
         "recall": 0.8948,
         "f1": 0.8994,
         "roc_auc": 0.9968,
-        "train_seconds": 0.78
+        "train_seconds": 0.61
       },
       {
         "name": "SVM (RBF)",
@@ -48,7 +48,7 @@
         "recall": 0.9316,
         "f1": 0.9251,
         "roc_auc": 0.998,
-        "train_seconds": 0.72
+        "train_seconds": 0.56
       },
       {
         "name": "Neural Network (MLP)",
@@ -57,7 +57,7 @@
         "recall": 0.8948,
         "f1": 0.9199,
         "roc_auc": 0.9977,
-        "train_seconds": 4.22
+        "train_seconds": 3.26
       }
     ],
     "confusion_matrix": {
